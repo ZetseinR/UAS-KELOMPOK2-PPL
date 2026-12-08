@@ -1,0 +1,24 @@
+{
+  "name": "weather-dashboard",
+  "version": "1.0.0",
+  "description": "REST client sederhana untuk menampilkan data cuaca dari Open-Meteo API.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx serve .",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:offline": "vitest run --exclude \"tests/**/*.live.test.js\"",
+    "test:live": "vitest run tests/04-valid-json-response.live.test.js tests/05-response-code.live.test.js",
+    "test:watch": "vitest"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "vitest": "^5.1.2"
+  }
+}

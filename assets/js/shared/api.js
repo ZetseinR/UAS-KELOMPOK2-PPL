@@ -27,6 +27,56 @@ export const HISTORY_DATA_DELAY_DAYS = 5;
 const DEFAULT_TIMEOUT = 10000;
 
 /* ------------------------------------------------------------------ */
+/* API key (opsional)                                                  */
+/* ------------------------------------------------------------------ */
+/*
+ * Open-Meteo gratis untuk non-komersial dan TIDAK memerlukan API key.
+ * Paket komersial memakai server berawalan "customer-" dan parameter
+ * `&apikey=...` (https://open-meteo.com/en/pricing).
+ *
+ * Aplikasi web ini memakai API gratis (tanpa key), karena key yang ditaruh
+ * di JavaScript browser pasti terlihat oleh siapa pun. API key hanya dipasang
+ * lewat configureApi() di lingkungan tertutup, mis. GitHub Actions, dengan
+ * nilai dari GitHub Secret `OPEN_METEO_API_KEY`. Jangan pernah commit key asli.
+ */
+
+let activeApiKey = '';
+
+/**
+ * Validasi API key. Key tidak boleh kosong, hanya spasi, atau mengandung spasi.
+ * @param {unknown} key
+ * @returns {string} key yang sudah di-trim
+ * @throws {ApiError} status 'invalid'
+ * @example validateApiKey(process.env.OPEN_METEO_API_KEY);
+ */
+export function validateApiKey(key) {
+  if (typeof key !== 'string' || key.trim() === '') {
+    throw new ApiError('API key tidak boleh kosong.', 'invalid');
+  }
+  const trimmed = key.trim();
+  if (/\s/.test(trimmed)) {
+    throw new ApiError('API key tidak boleh mengandung spasi.', 'invalid');
+  }
+  return trimmed;
+}
+
+/**
+ * Pasang (atau lepas) API key untuk semua request berikutnya.
+ * Dengan key: request diarahkan ke server "customer-" + parameter apikey.
+ * @param {{ apiKey?: string|null }} options - apiKey null/undefined = kembali ke API gratis.
+ * @throws {ApiError} bila apiKey diberikan tetapi kosong.
+ * @example configureApi({ apiKey: process.env.OPEN_METEO_API_KEY });
+ */
+export function configureApi({ apiKey } = {}) {
+  activeApiKey = apiKey === undefined || apiKey === null ? '' : validateApiKey(apiKey);
+}
+
+/** @returns {'free'|'customer'} mode API yang sedang aktif. */
+export function getApiMode() {
+  return activeApiKey ? 'customer' : 'free';
+}
+
+/* ------------------------------------------------------------------ */
 /* Peta nama field Open-Meteo -> nama field yang dipakai di aplikasi   */
 /* ------------------------------------------------------------------ */
 
@@ -158,14 +208,28 @@ export async function fetchJSON(url, { timeout = DEFAULT_TIMEOUT } = {}) {
 /* Helper internal                                                     */
 /* ------------------------------------------------------------------ */
 
-function buildUrl(base, params) {
+/**
+ * Susun URL request Open-Meteo. Bila API key aktif (configureApi), host diberi
+ * prefix "customer-" dan parameter apikey ditambahkan otomatis.
+ * Dipakai juga oleh geocoding.js.
+ * @param {string} base - URL endpoint API gratis, mis. 'https://api.open-meteo.com/v1/forecast'
+ * @param {Record<string, unknown>} params - nilai array digabung dengan koma
+ * @returns {string}
+ */
+export function buildApiUrl(base, params = {}) {
   const url = new URL(base);
+  if (activeApiKey && !url.hostname.startsWith('customer-')) {
+    url.hostname = `customer-${url.hostname}`;
+  }
   Object.entries(params).forEach(([key, value]) => {
     if (value === undefined || value === null) return;
     url.searchParams.set(key, Array.isArray(value) ? value.join(',') : String(value));
   });
+  if (activeApiKey) url.searchParams.set('apikey', activeApiKey);
   return url.toString();
 }
+
+const buildUrl = buildApiUrl;
 
 function assertCoordinates(lat, lon) {
   const valid = Number.isFinite(lat) && Number.isFinite(lon)
