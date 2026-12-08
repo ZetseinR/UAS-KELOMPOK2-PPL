@@ -6,7 +6,7 @@
  * dengan cadangan di localStorage. Halaman cukup memanggil resolveLocation().
  */
 
-import { fetchJSON, ApiError } from './api.js';
+import { fetchJSON, buildApiUrl, ApiError } from './api.js';
 
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const STORAGE_KEY = 'weather-dashboard:location';
@@ -45,13 +45,8 @@ export async function searchLocation(query, { count = 5, language = 'id' } = {})
   const name = String(query ?? '').trim();
   if (name.length < 2) return [];
 
-  const url = new URL(GEOCODING_URL);
-  url.searchParams.set('name', name);
-  url.searchParams.set('count', String(count));
-  url.searchParams.set('language', language);
-  url.searchParams.set('format', 'json');
-
-  const data = await fetchJSON(url.toString());
+  const url = buildApiUrl(GEOCODING_URL, { name, count, language, format: 'json' });
+  const data = await fetchJSON(url);
   return (data.results ?? []).map((item) => ({
     name: item.name,
     admin1: item.admin1 ?? '',
