@@ -1,0 +1,69 @@
+# CI — Lint & Test
+# Owner: Maintainer
+#
+# Berjalan otomatis setiap ada push ke main dan setiap Pull Request ke main.
+# Dua job berjalan paralel dan muncul sebagai 2 "checks" di halaman PR:
+#   1. ESLint          → Test Case 2 (valid syntax JavaScript)
+#   2. Vitest          → Test Case 1–6 (termasuk test live ke Open-Meteo)
+# API key dibaca dari GitHub Secret OPEN_METEO_API_KEY (Test Case 3).
+# Aktifkan "Require status checks to pass" di branch protection agar PR
+# yang gagal test tidak bisa di-merge.
+
+name: CI - Lint & Test
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+# Batalkan run lama bila ada push baru ke branch/PR yang sama
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: ESLint (valid syntax)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+  test:
+    name: Vitest (test case 1–6)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+        env:
+          # Disimpan di Settings → Secrets and variables → Actions.
+          # GitHub otomatis menyamarkan nilainya (***) di log.
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
